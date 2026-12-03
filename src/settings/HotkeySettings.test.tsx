@@ -104,8 +104,11 @@ it("Reset to Defaults restores the real keys", async () => {
 });
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)";
+const WINDOWS_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+const LINUX_UA = "Mozilla/5.0 (X11; Linux x86_64)";
 
 it("lists the capture shortcut and treats its key as taken where capturing is supported", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(WINDOWS_UA);
   const store = await mount();
   expect(screen.getByText("Capture screen into Ask (change in General)")).toBeTruthy();
   fireEvent.click(row("What to Say"));
@@ -118,6 +121,16 @@ it("lists the capture shortcut and treats its key as taken where capturing is su
 
 it("on macOS neither lists the capture shortcut nor treats its key as taken", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(MAC_UA);
+  const store = await mount();
+  expect(screen.queryByText("Capture screen into Ask (change in General)")).toBeNull();
+  fireEvent.click(row("What to Say"));
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", ctrlKey: true, shiftKey: true }));
+  });
+  expect(store.getState().hotkeys.mode_say).toBe("Ctrl+Shift+S");
+});
+it("on Linux neither lists the capture shortcut nor treats its key as taken", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(LINUX_UA);
   const store = await mount();
   expect(screen.queryByText("Capture screen into Ask (change in General)")).toBeNull();
   fireEvent.click(row("What to Say"));

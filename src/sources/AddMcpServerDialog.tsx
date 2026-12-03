@@ -14,6 +14,14 @@ import { SourcesModal } from "./SourcesModal";
 import { showToast } from "../stores/toastStore";
 import { ALREADY_IN_SETTINGS, addMcpServers, errorText, replaceMcpServer } from "./sourcesActions";
 import { NEEDS_SIGN_IN_TEXT } from "./McpServerCard";
+import { isLinuxPlatform, isMacPlatform } from "../lib/shortcutLabel";
+
+/** Where the backend keeps a server's secrets on this platform. */
+function secretStoreHint(): string {
+  if (isMacPlatform()) return "Kept in your Keychain";
+  if (isLinuxPlatform()) return "Kept in your keyring";
+  return "Kept in Windows Credential Manager";
+}
 
 type Tab = "json" | "form" | "claude";
 
@@ -451,7 +459,7 @@ function PairList({ title, addLabel, pairs, onChange, isSecret, keepHint, invali
                 autoComplete="off"
                 aria-label={`${title} value ${i + 1}`}
                 aria-invalid={missing || undefined}
-                placeholder={secret ? (keepHint ? "Saved. Leave blank to keep it" : "Kept in Windows Credential Manager") : "value"}
+                placeholder={secret ? (keepHint ? "Saved. Leave blank to keep it" : secretStoreHint()) : "value"}
                 className={`${inputClass} flex-1 font-mono ${missing ? "border-destructive/60" : ""}`}
               />
               <button
