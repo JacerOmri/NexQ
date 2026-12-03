@@ -4,7 +4,10 @@ mod windows_cred;
 #[cfg(target_os = "macos")]
 mod macos_keychain;
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+#[cfg(target_os = "linux")]
+mod linux_secret_service;
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 mod fallback_cred;
 
 #[cfg(target_os = "windows")]
@@ -13,12 +16,16 @@ use self::windows_cred as backend;
 #[cfg(target_os = "macos")]
 use self::macos_keychain as backend;
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+#[cfg(target_os = "linux")]
+use self::linux_secret_service as backend;
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 use self::fallback_cred as backend;
 
 /// Credential manager for secure API key storage.
 /// Delegates to the platform-specific credential backend
-/// (Windows Credential Manager, macOS Keychain, or a stub on other platforms).
+/// (Windows Credential Manager, macOS Keychain, the Secret Service on Linux,
+/// or a stub on other platforms).
 pub struct CredentialManager;
 
 impl Default for CredentialManager {
