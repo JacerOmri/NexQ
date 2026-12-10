@@ -1,8 +1,27 @@
-//! Global shortcuts through the desktop portal on Wayland (see `portal_shortcuts`).
-//! Everywhere else the status is `off` and the webview keeps the X11 plugin.
-//! Also the command the webview holds a system-wide key with (`hold_global_shortcut`).
+//! System-wide keys: held through the global-shortcut plugin by the backend (`global_keys`), or,
+//! on Wayland, through the desktop portal (`portal_shortcuts`).
 
-use tauri::{command, AppHandle};
+use tauri::{command, AppHandle, WebviewWindow};
+
+/// Holds `key` for action `id` (replacing the key it had); its presses come back to this window
+/// as `global_key` events. Resolves to the token `release_global_key` takes; fails when another
+/// app has the key.
+#[command]
+pub async fn hold_global_key(id: String, key: String, window: WebviewWindow) -> Result<u64, String> {
+    crate::global_keys::hold(&window, id, &key).await
+}
+
+/// Gives back the key of action `id`, if `token` is still the one its last hold got.
+#[command]
+pub async fn release_global_key(id: String, token: u64) {
+    crate::global_keys::release(id, token);
+}
+
+/// Whether the OS would give NexQ `key` now (false: another app has it).
+#[command]
+pub async fn probe_global_key(key: String) -> bool {
+    crate::global_keys::probe(&key).await
+}
 
 #[cfg(target_os = "linux")]
 pub use crate::portal_shortcuts::{PortalShortcuts, WantedShortcut};
@@ -38,34 +57,4 @@ pub async fn bind_portal_shortcuts(shortcuts: Vec<WantedShortcut>, app: AppHandl
         let _ = (shortcuts, app);
         off()
     }
-}
-
-/// A press or release of a key held with [`hold_global_shortcut`], as the global-shortcut
-/// plugin's own JS `register` callback gets it.
-#[derive(Clone, serde::Serialize)]
-pub struct HeldShortcutEvent {
-    shortcut: String,
-    id: u32,
-    state: tauri_plugin_global_shortcut::ShortcutState,
-}
-
-/// Holds a system-wide key for the page and sends its presses and releases to `on_event`.
-///
-/// Same as the global-shortcut plugin's `register` command, but through the plugin's Rust
-/// `on_shortcut`. The plugin's command keeps its lock while it waits for the key thread to take
-/// the key, and on X11 that thread takes the same lock to deliver a press: a key pressed while
-/// another one was being registered froze the app. `on_shortcut` takes the lock only once the
-/// key is held. Giving a key back stays the plugin's `unregister`, which has no such wait.
-#[command]
-pub fn hold_global_shortcut(
-    app: AppHandle,
-    shortcut: String,
-    on_event: tauri::ipc::Channel<HeldShortcutEvent>,
-) -> Result<(), String> {
-    use tauri_plugin_global_shortcut::GlobalShortcutExt;
-    app.global_shortcut()
-        .on_shortcut(shortcut.as_str(), move |_app, held, event| {
-            let _ = on_event.send(HeldShortcutEvent { shortcut: held.into_string(), id: event.id, state: event.state });
-        })
-        .map_err(|e| e.to_string())
 }
