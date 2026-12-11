@@ -3366,6 +3366,7 @@ export interface VoicePasteSupport {
   method: "native" | "portal" | "tool" | "none";
   granted: boolean;
   needs_accessibility: boolean;
+  gnome_wayland?: boolean;
 }
 
 /** Mirrors `HitArea` in src-tauri/src/voice/windows.rs (logical px from the window's top left). */
