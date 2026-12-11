@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setKeyboardLayout } from "./keyboardLayout";
 import { DEFAULT_HOTKEYS, HOTKEY_ACTIONS, matchesHotkey } from "./hotkeys";
+import { setKeyboardLayout, setKeyboardLayoutMap } from "./keyboardLayout";
+import { formatShortcut } from "./shortcutLabel";
 import {
   DEFAULT_APP_SHORTCUTS,
   DEFAULT_ASSIST_SHORTCUT,
@@ -355,6 +356,7 @@ describe("ids", () => {
 
 describe("symbol keys", () => {
   it("system-wide keys take a symbol key, spelled as a US keyboard prints its place", () => {
+    // The = of a French Mac keyboard sits where a US keyboard has /.
     expect(recordKey("global", press("Slash", "=", { metaKey: true, shiftKey: true }), true)).toEqual({ key: "CmdOrCtrl+Shift+/" });
     expect(recordKey("global", press("Equal", "=", { ctrlKey: true }), false)).toEqual({ key: "CmdOrCtrl+=" });
     expect(recordKey("global", press("Minus", "-", { altKey: true, ctrlKey: true }), false)).toEqual({ key: "CmdOrCtrl+Alt+-" });
@@ -396,21 +398,60 @@ describe("symbol keys", () => {
   });
 });
 
+describe("keys shown through the keyboard layout", () => {
+  afterEach(() => setKeyboardLayout({}));
+
+  // A French (AZERTY) Mac: the places of A, Q, W, Z, M and / print Q, A, Z, W, "," and =.
+  const french = { A: "Q", Q: "A", W: "Z", Z: "W", M: ",", "/": "=", ";": "M" };
+
+  it("a held key reads as the keyboard prints its place", () => {
+    setKeyboardLayout(french);
+    expect(shortcutLabelOf("global", "CmdOrCtrl+Alt+A", true)).toBe("⌘⌥Q");
+    expect(shortcutParts("global", "CmdOrCtrl+Shift+/", true)).toEqual(["⌘", "⇧", "="]);
+    expect(shortcutLabelOf("mode", "Ctrl+Z", true)).toBe("⌘W");
+    expect(shortcutLabelOf("chord", "Ctrl+Shift+M", false)).toBe("Ctrl+Shift+,");
+  });
+
+  it("digits, F-keys and Space keep their name; arrows read as arrows", () => {
+    setKeyboardLayout(french);
+    expect(shortcutParts("global", "CmdOrCtrl+Shift+Space", true)).toEqual(["⌘", "⇧", "Space"]);
+    expect(shortcutLabelOf("global", "CmdOrCtrl+7", false)).toBe("Ctrl+7");
+    expect(shortcutLabelOf("mode", "F5", false)).toBe("F5");
+    expect(shortcutLabelOf("global", "CmdOrCtrl+Alt+ArrowUp", true)).toBe("⌘⌥↑");
+  });
+
+  it("an overlay key is the typed character already", () => {
+    setKeyboardLayout(french);
+    expect(shortcutParts("overlay", "A", false)).toEqual(["A"]);
+  });
+
+  it("the editing keys read letter for letter: the OS matches them by the character typed", () => {
+    setKeyboardLayout(french);
+    expect(formatShortcut("CmdOrCtrl+A", true)).toBe("⌘A");
+    expect(formatShortcut("CmdOrCtrl+Z", false)).toBe("Ctrl+Z");
+  });
+
+  it("with no layout read, keys read as on a US keyboard", () => {
+    expect(shortcutLabelOf("global", "CmdOrCtrl+Alt+A", true)).toBe("⌘⌥A");
+    expect(shortcutLabelOf("global", "CmdOrCtrl+Shift+/", true)).toBe("⌘⇧/");
+  });
+});
+
 describe("symbol keys on another keyboard layout", () => {
-  afterEach(() => setKeyboardLayout(null));
+  afterEach(() => setKeyboardLayoutMap(null));
 
   it("refuses a system-wide symbol the layout moves, off a Mac", () => {
-    setKeyboardLayout(new Map([["Slash", "-"], ["Comma", ","], ["KeyZ", "y"]]));
+    setKeyboardLayoutMap(new Map([["Slash", "-"], ["Comma", ","], ["KeyZ", "y"]]));
     expect(recordKey("global", press("Slash", "-", { ctrlKey: true }), false)).toEqual({ error: "layoutKey" });
     expect(recordKey("global", press("Comma", ",", { ctrlKey: true }), false)).toEqual({ key: "CmdOrCtrl+," });
     expect(recordKey("global", press("KeyZ", "y", { ctrlKey: true }), false)).toEqual({ key: "CmdOrCtrl+Z" });
   });
 
   it("takes it on a Mac, in-app, and when the layout is unknown", () => {
-    setKeyboardLayout(new Map([["Slash", "-"]]));
+    setKeyboardLayoutMap(new Map([["Slash", "-"]]));
     expect(recordKey("global", press("Slash", "-", { metaKey: true }), true)).toEqual({ key: "CmdOrCtrl+/" });
     expect(recordKey("mode", press("Slash", "-", { ctrlKey: true }))).toEqual({ key: "Ctrl+/" });
-    setKeyboardLayout(null);
+    setKeyboardLayoutMap(null);
     expect(recordKey("global", press("Slash", "/", { ctrlKey: true }), false)).toEqual({ key: "CmdOrCtrl+/" });
   });
 });

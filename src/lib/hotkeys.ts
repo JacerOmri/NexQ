@@ -4,7 +4,8 @@
 
 import i18n from "../i18n";
 import type { HotkeyConfig, IntelligenceMode } from "./types";
-import { PUNCTUATION_KEYS, RESERVED_SHORTCUTS, isMacPlatform, isPunctuationKey, normalizeAccelerator } from "./shortcutLabel";
+import { RESERVED_SHORTCUTS, isMacPlatform, normalizeAccelerator } from "./shortcutLabel";
+import { PUNCTUATION_KEYS, isPunctuationKey } from "./keyboardLayout";
 
 export interface HotkeyAction {
   id: keyof HotkeyConfig;
